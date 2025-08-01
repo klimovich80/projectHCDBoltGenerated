@@ -1,99 +1,84 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, Plus, Calendar, Clock, User, Users as Horse, Edit, Trash2, Filter } from 'lucide-react';
+import BookingForm from './BookingForm';
+import { apiService } from '../services/api';
 
 const Bookings = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
   const [selectedDate, setSelectedDate] = useState('all');
+  const [bookings, setBookings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [editingBooking, setEditingBooking] = useState(null);
 
-  const bookings = [
-    {
-      id: 1,
-      member: 'Sarah Johnson',
-      horse: 'Thunder',
-      type: 'Lesson',
-      date: '2024-01-12',
-      time: '14:00',
-      duration: 60,
-      instructor: 'Emily Rodriguez',
-      status: 'Confirmed',
-      price: 75,
-    },
-    {
-      id: 2,
-      member: 'Mike Davis',
-      horse: 'Storm',
-      type: 'Trail Ride',
-      date: '2024-01-12',
-      time: '16:00',
-      duration: 90,
-      instructor: 'John Smith',
-      status: 'Confirmed',
-      price: 120,
-    },
-    {
-      id: 3,
-      member: 'Emma Wilson',
-      horse: 'Blaze',
-      type: 'Lesson',
-      date: '2024-01-13',
-      time: '10:00',
-      duration: 60,
-      instructor: 'Emily Rodriguez',
-      status: 'Pending',
-      price: 75,
-    },
-    {
-      id: 4,
-      member: 'James Brown',
-      horse: 'Spirit',
-      type: 'Trail Ride',
-      date: '2024-01-13',
-      time: '14:00',
-      duration: 120,
-      instructor: 'Mike Wilson',
-      status: 'Confirmed',
-      price: 150,
-    },
-    {
-      id: 5,
-      member: 'Lisa Parker',
-      horse: 'Midnight',
-      type: 'Advanced Training',
-      date: '2024-01-14',
-      time: '09:00',
-      duration: 90,
-      instructor: 'Sarah Martinez',
-      status: 'Confirmed',
-      price: 200,
-    },
-    {
-      id: 6,
-      member: 'David Chen',
-      horse: 'Phoenix',
-      type: 'Competition Prep',
-      date: '2024-01-14',
-      time: '15:00',
-      duration: 120,
-      instructor: 'John Smith',
-      status: 'Cancelled',
-      price: 250,
-    },
-  ];
+  useEffect(() => {
+    loadBookings();
+  }, []);
+
+  const loadBookings = async () => {
+    try {
+      setLoading(true);
+      const response = await apiService.getBookings();
+      setBookings(response);
+    } catch (error) {
+      console.error('Failed to load bookings:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const filteredBookings = bookings.filter(booking => {
     const matchesSearch = 
-      booking.member.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      booking.horse.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      booking.member?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      booking.horse?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       booking.type.toLowerCase().includes(searchTerm.toLowerCase());
     
     if (selectedDate === 'all') return matchesSearch;
-    if (selectedDate === 'today') return matchesSearch && booking.date === '2024-01-12';
-    if (selectedDate === 'tomorrow') return matchesSearch && booking.date === '2024-01-13';
-    if (selectedDate === 'week') return matchesSearch && new Date(booking.date) <= new Date('2024-01-18');
+    
+    const bookingDate = new Date(booking.date).toDateString();
+    const today = new Date().toDateString();
+    const tomorrow = new Date(Date.now() + 86400000).toDateString();
+    const weekFromNow = new Date(Date.now() + 7 * 86400000);
+    
+    if (selectedDate === 'today') return matchesSearch && bookingDate === today;
+    if (selectedDate === 'tomorrow') return matchesSearch && bookingDate === tomorrow;
+    if (selectedDate === 'week') return matchesSearch && new Date(booking.date) <= weekFromNow;
     
     return matchesSearch;
   });
+
+  const handleCreateBooking = async (bookingData) => {
+    try {
+      await apiService.createBooking(bookingData);
+      await loadBookings();
+      setShowAddForm(false);
+    } catch (error) {
+      console.error('Failed to create booking:', error);
+      throw error;
+    }
+  };
+
+  const handleUpdateBooking = async (bookingData) => {
+    try {
+      await apiService.updateBooking(editingBooking._id, bookingData);
+      await loadBookings();
+      setEditingBooking(null);
+    } catch (error) {
+      console.error('Failed to update booking:', error);
+      throw error;
+    }
+  };
+
+  const handleDeleteBooking = async (bookingId) => {
+    if (window.confirm('Are you sure you want to delete this booking?')) {
+      try {
+        await apiService.deleteBooking(bookingId);
+        await loadBookings();
+      } catch (error) {
+        console.error('Failed to delete booking:', error);
+      }
+    }
+  };
 
   const getStatusBadgeColor = (status) => {
     switch (status) {
@@ -161,7 +146,15 @@ const Bookings = () => {
       </div>
 
       {/* Bookings List */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      {loading ? (
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-8">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mx-auto"></div>
+            <p className="text-slate-500 mt-2">Loading bookings...</p>
+          </div>
+        </div>
+      ) : (
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200">
           <h3 className="text-lg font-semibold text-slate-900">Upcoming Bookings</h3>
         </div>
@@ -185,13 +178,17 @@ const Bookings = () => {
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
                       <User className="h-4 w-4 text-slate-400 mr-2" />
-                      <span className="text-sm font-medium text-slate-900">{booking.member}</span>
+                      <span className="text-sm font-medium text-slate-900">
+                        {booking.member?.name || 'Unknown Member'}
+                      </span>
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
                       <Horse className="h-4 w-4 text-slate-400 mr-2" />
-                      <span className="text-sm text-slate-900">{booking.horse}</span>
+                      <span className="text-sm text-slate-900">
+                        {booking.horse?.name || 'Unknown Horse'}
+                      </span>
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
@@ -224,10 +221,16 @@ const Bookings = () => {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex space-x-1">
-                      <button className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">
+                      <button 
+                        onClick={() => setEditingBooking(booking)}
+                        className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                      >
                         <Edit className="h-4 w-4" />
                       </button>
-                      <button className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+                      <button 
+                        onClick={() => handleDeleteBooking(booking._id)}
+                        className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                      >
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
@@ -238,12 +241,24 @@ const Bookings = () => {
           </table>
         </div>
       </div>
+      )}
 
       {filteredBookings.length === 0 && (
         <div className="text-center py-12">
           <p className="text-slate-500">No bookings found matching your search criteria.</p>
         </div>
       )}
+
+      {/* Booking Form Modal */}
+      <BookingForm
+        isOpen={showAddForm || !!editingBooking}
+        onClose={() => {
+          setShowAddForm(false);
+          setEditingBooking(null);
+        }}
+        onSubmit={editingBooking ? handleUpdateBooking : handleCreateBooking}
+        booking={editingBooking}
+      />
     </div>
   );
 };

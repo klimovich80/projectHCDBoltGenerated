@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Users, Trophy as Horse, Calendar, BarChart3, Search, Plus, Menu, X } from 'lucide-react';
+import { Users, Users as Horse, Calendar, BarChart3, Search, Plus, Menu, X } from 'lucide-react';
 import Dashboard from './components/Dashboard';
 import Members from './components/Members';
 import Horses from './components/Horses';
@@ -39,7 +39,7 @@ function App() {
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center">
               <Horse className="h-8 w-8 text-emerald-600 mr-3" />
-              <h1 className="text-xl font-bold text-slate-900">Конный клуб "Перевал" CRM</h1>
+              <h1 className="text-xl font-bold text-slate-900">Equestrian Club CRM</h1>
             </div>
             
             {/* Desktop Navigation */}

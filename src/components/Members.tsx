@@ -1,62 +1,68 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, Plus, Mail, Phone, Edit, Trash2, Filter } from 'lucide-react';
+import MemberForm from './MemberForm';
+import { apiService } from '../services/api';
 
 const Members = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
-  const [selectedMember, setSelectedMember] = useState(null);
+  const [editingMember, setEditingMember] = useState(null);
+  const [members, setMembers] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const members = [
-    {
-      id: 1,
-      name: 'Sarah Johnson',
-      email: 'sarah.j@email.com',
-      phone: '(555) 123-4567',
-      membershipType: 'Premium',
-      joinDate: '2023-01-15',
-      status: 'Active',
-      lastVisit: '2024-01-10',
-      avatar: 'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=100&h=100&fit=crop'
-    },
-    {
-      id: 2,
-      name: 'Mike Davis',
-      email: 'mike.davis@email.com',
-      phone: '(555) 987-6543',
-      membershipType: 'Standard',
-      joinDate: '2023-03-20',
-      status: 'Active',
-      lastVisit: '2024-01-08',
-      avatar: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=100&h=100&fit=crop'
-    },
-    {
-      id: 3,
-      name: 'Emma Wilson',
-      email: 'emma.w@email.com',
-      phone: '(555) 456-7890',
-      membershipType: 'Premium',
-      joinDate: '2022-11-08',
-      status: 'Active',
-      lastVisit: '2024-01-09',
-      avatar: 'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg?auto=compress&cs=tinysrgb&w=100&h=100&fit=crop'
-    },
-    {
-      id: 4,
-      name: 'James Brown',
-      email: 'james.brown@email.com',
-      phone: '(555) 321-0987',
-      membershipType: 'Basic',
-      joinDate: '2023-06-12',
-      status: 'Inactive',
-      lastVisit: '2023-12-15',
-      avatar: 'https://images.pexels.com/photos/91227/pexels-photo-91227.jpeg?auto=compress&cs=tinysrgb&w=100&h=100&fit=crop'
-    },
-  ];
+  useEffect(() => {
+    loadMembers();
+  }, []);
+
+  const loadMembers = async () => {
+    try {
+      setLoading(true);
+      const response = await apiService.getMembers();
+      setMembers(response);
+    } catch (error) {
+      console.error('Failed to load members:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const filteredMembers = members.filter(member =>
     member.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     member.email.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const handleCreateMember = async (memberData) => {
+    try {
+      await apiService.createMember(memberData);
+      await loadMembers();
+      setShowAddForm(false);
+    } catch (error) {
+      console.error('Failed to create member:', error);
+      throw error;
+    }
+  };
+
+  const handleUpdateMember = async (memberData) => {
+    try {
+      await apiService.updateMember(editingMember._id, memberData);
+      await loadMembers();
+      setEditingMember(null);
+    } catch (error) {
+      console.error('Failed to update member:', error);
+      throw error;
+    }
+  };
+
+  const handleDeleteMember = async (memberId) => {
+    if (window.confirm('Are you sure you want to delete this member? This action cannot be undone.')) {
+      try {
+        await apiService.deleteMember(memberId);
+        await loadMembers();
+      } catch (error) {
+        console.error('Failed to delete member:', error);
+      }
+    }
+  };
 
   const getMembershipBadgeColor = (type) => {
     switch (type) {
@@ -109,9 +115,17 @@ const Members = () => {
       </div>
 
       {/* Members Grid */}
+      {loading ? (
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-8">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mx-auto"></div>
+            <p className="text-slate-500 mt-2">Loading members...</p>
+          </div>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredMembers.map((member) => (
-          <div key={member.id} className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-shadow">
+          <div key={member._id} className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-shadow">
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center space-x-3">
                 <img
@@ -132,10 +146,16 @@ const Members = () => {
                 </div>
               </div>
               <div className="flex space-x-1">
-                <button className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">
+                <button 
+                  onClick={() => setEditingMember(member)}
+                  className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                >
                   <Edit className="h-4 w-4" />
                 </button>
-                <button className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+                <button 
+                  onClick={() => handleDeleteMember(member._id)}
+                  className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                >
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
@@ -155,7 +175,7 @@ const Members = () => {
             <div className="mt-4 pt-4 border-t border-slate-200">
               <div className="flex justify-between text-sm">
                 <span className="text-slate-500">Joined:</span>
-                <span className="text-slate-900">{new Date(member.joinDate).toLocaleDateString()}</span>
+                <span className="text-slate-900">{new Date(member.joinDate || member.createdAt).toLocaleDateString()}</span>
               </div>
               <div className="flex justify-between text-sm mt-1">
                 <span className="text-slate-500">Last Visit:</span>
@@ -165,12 +185,24 @@ const Members = () => {
           </div>
         ))}
       </div>
+      )}
 
       {filteredMembers.length === 0 && (
         <div className="text-center py-12">
           <p className="text-slate-500">No members found matching your search criteria.</p>
         </div>
       )}
+
+      {/* Member Form Modal */}
+      <MemberForm
+        isOpen={showAddForm || !!editingMember}
+        onClose={() => {
+          setShowAddForm(false);
+          setEditingMember(null);
+        }}
+        onSubmit={editingMember ? handleUpdateMember : handleCreateMember}
+        member={editingMember}
+      />
     </div>
   );
 };
